@@ -36,24 +36,24 @@ The following requirements are needed by this module:
 
 - <a name="requirement_azapi"></a> [azapi](#requirement\_azapi) (~> 2.12)
 
-- <a name="requirement_azurerm"></a> [azurerm](#requirement\_azurerm) (~> 4.35)
-
 ## Resources
 
 The following resources are used by this module:
 
+- [azapi_resource.automation_account](https://registry.terraform.io/providers/Azure/azapi/latest/docs/resources/resource) (resource)
+- [azapi_resource.automation_account_link](https://registry.terraform.io/providers/Azure/azapi/latest/docs/resources/resource) (resource)
 - [azapi_resource.data_collection_rule](https://registry.terraform.io/providers/Azure/azapi/latest/docs/resources/resource) (resource)
+- [azapi_resource.log_analytics_solution](https://registry.terraform.io/providers/Azure/azapi/latest/docs/resources/resource) (resource)
+- [azapi_resource.log_analytics_workspace](https://registry.terraform.io/providers/Azure/azapi/latest/docs/resources/resource) (resource)
+- [azapi_resource.resource_group](https://registry.terraform.io/providers/Azure/azapi/latest/docs/resources/resource) (resource)
 - [azapi_resource.sentinel_onboarding](https://registry.terraform.io/providers/Azure/azapi/latest/docs/resources/resource) (resource)
 - [azapi_resource.telemetry](https://registry.terraform.io/providers/Azure/azapi/latest/docs/resources/resource) (resource)
-- [azurerm_automation_account.management](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/automation_account) (resource)
-- [azurerm_log_analytics_linked_service.management](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/log_analytics_linked_service) (resource)
-- [azurerm_log_analytics_solution.management](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/log_analytics_solution) (resource)
-- [azurerm_log_analytics_workspace.management](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/log_analytics_workspace) (resource)
-- [azurerm_resource_group.management](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/resource_group) (resource)
-- [azurerm_user_assigned_identity.management](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/user_assigned_identity) (resource)
+- [azapi_resource.user_assigned_identity](https://registry.terraform.io/providers/Azure/azapi/latest/docs/resources/resource) (resource)
 - [terraform_data.telemetry](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/resources/data) (resource)
 - [azapi_client_config.current](https://registry.terraform.io/providers/Azure/azapi/latest/docs/data-sources/client_config) (data source)
 - [azapi_client_config.telemetry](https://registry.terraform.io/providers/Azure/azapi/latest/docs/data-sources/client_config) (data source)
+- [azapi_resource_action.automation_account_registration](https://registry.terraform.io/providers/Azure/azapi/latest/docs/data-sources/resource_action) (data source)
+- [azapi_resource_action.log_analytics_workspace_shared_keys](https://registry.terraform.io/providers/Azure/azapi/latest/docs/data-sources/resource_action) (data source)
 
 <!-- markdownlint-disable MD013 -->
 ## Required Inputs
@@ -212,6 +212,37 @@ Type: `bool`
 
 Default: `true`
 
+### <a name="input_ignore_body_changes"></a> [ignore\_body\_changes](#input\_ignore\_body\_changes)
+
+Description: Body-relative dot paths to ignore on the AzAPI resources. Changes take effect only after apply.  
+Ignored configuration is not sent to Azure until its path is removed.
+
+- `automation_automation_accounts` - The Automation Account.
+- `insights_data_collection_rules` - The data collection rules.
+- `managedidentity_user_assigned_identities` - The user assigned managed identities.
+- `operationalinsights_workspaces` - The Log Analytics Workspace.
+- `operationalinsights_workspaces_linked_services` - The link from the workspace to the Automation Account.
+- `operationsmanagement_solutions` - The Log Analytics solutions.
+- `resources_resource_groups` - The resource group.
+- `securityinsights_onboarding_states` - The Sentinel onboarding.
+
+Type:
+
+```hcl
+object({
+    automation_automation_accounts                 = optional(list(string), [])
+    insights_data_collection_rules                 = optional(list(string), [])
+    managedidentity_user_assigned_identities       = optional(list(string), [])
+    operationalinsights_workspaces                 = optional(list(string), [])
+    operationalinsights_workspaces_linked_services = optional(list(string), [])
+    operationsmanagement_solutions                 = optional(list(string), [])
+    resources_resource_groups                      = optional(list(string), [])
+    securityinsights_onboarding_states             = optional(list(string), [])
+  })
+```
+
+Default: `{}`
+
 ### <a name="input_linked_automation_account_creation_enabled"></a> [linked\_automation\_account\_creation\_enabled](#input\_linked\_automation\_account\_creation\_enabled)
 
 Description: A boolean flag to determine whether to deploy the Azure Automation Account linked to the Log Analytics Workspace or not.
@@ -358,6 +389,56 @@ Type: `bool`
 
 Default: `true`
 
+### <a name="input_resource_types"></a> [resource\_types](#input\_resource\_types)
+
+Description: AzAPI resource types and API versions, in `<provider>/<resource>@<api-version>` form. Supply only the keys you want to override.
+
+- `automation_automation_accounts` - The Automation Account.
+- `insights_data_collection_rules` - The data collection rules. Later versions reject the Defender for SQL rule until its tables exist in the workspace.
+- `managedidentity_user_assigned_identities` - The user assigned managed identities.
+- `operationalinsights_workspaces` - The Log Analytics Workspace, and reading its shared keys.
+- `operationalinsights_workspaces_linked_services` - The link from the workspace to the Automation Account.
+- `operationsmanagement_solutions` - The Log Analytics solutions. Azure has no stable version of this resource type.
+- `resources_resource_groups` - The resource group.
+- `securityinsights_onboarding_states` - The Sentinel onboarding.
+
+Type:
+
+```hcl
+object({
+    automation_automation_accounts                 = optional(string, "Microsoft.Automation/automationAccounts@2024-10-23")
+    insights_data_collection_rules                 = optional(string, "Microsoft.Insights/dataCollectionRules@2021-04-01")
+    managedidentity_user_assigned_identities       = optional(string, "Microsoft.ManagedIdentity/userAssignedIdentities@2024-11-30")
+    operationalinsights_workspaces                 = optional(string, "Microsoft.OperationalInsights/workspaces@2026-03-01")
+    operationalinsights_workspaces_linked_services = optional(string, "Microsoft.OperationalInsights/workspaces/linkedServices@2026-03-01")
+    operationsmanagement_solutions                 = optional(string, "Microsoft.OperationsManagement/solutions@2015-11-01-preview")
+    resources_resource_groups                      = optional(string, "Microsoft.Resources/resourceGroups@2025-04-01")
+    securityinsights_onboarding_states             = optional(string, "Microsoft.SecurityInsights/onboardingStates@2025-09-01")
+  })
+```
+
+Default: `{}`
+
+### <a name="input_retry"></a> [retry](#input\_retry)
+
+Description: Retry configuration applied to every AzAPI resource in this module. Defaults to `null` (no custom retry).
+
+- `error_message_regex` - Error-message patterns that trigger a retry.
+- `interval_seconds` - Initial interval between retries in seconds.
+- `max_interval_seconds` - Maximum interval between retries in seconds.
+
+Type:
+
+```hcl
+object({
+    error_message_regex  = optional(list(string))
+    interval_seconds     = optional(number)
+    max_interval_seconds = optional(number)
+  })
+```
+
+Default: `null`
+
 ### <a name="input_sentinel_onboarding"></a> [sentinel\_onboarding](#input\_sentinel\_onboarding)
 
 Description: Enables and customizes the Sentinel onboarding. Default is `null`, which disables Sentinel onboarding.
@@ -390,40 +471,25 @@ Default: `null`
 
 ### <a name="input_timeouts"></a> [timeouts](#input\_timeouts)
 
-Description: A map of timeouts to apply to the creation and destruction of resources.  
-If using retry, the maximum elapsed retry time is governed by this value.
+Description: Timeouts applied to every AzAPI resource in this module. Defaults to `null` (provider defaults). Each value is a Go duration string, for example `30m`.
 
-The object has attributes for each resource type, with the following optional attributes:
-
-- `create` - (Optional) The timeout for creating the resource. Defaults to `5m`.
-- `delete` - (Optional) The timeout for deleting the resource. Defaults to `5m` apart from data\_collection\_rule, where this is set to `10m`.
-- `update` - (Optional) The timeout for updating the resource. Defaults to `5m`.
-- `read` - (Optional) The timeout for reading the resource. Defaults to `5m`.
-
-Each time duration is parsed using this function: <https://pkg.go.dev/time#ParseDuration>.
+- `create` - (Optional) Timeout for create operations.
+- `read` - (Optional) Timeout for read operations.
+- `update` - (Optional) Timeout for update operations.
+- `delete` - (Optional) Timeout for delete operations.
 
 Type:
 
 ```hcl
 object({
-    sentinel_onboarding = optional(object({
-      create = optional(string, "5m")
-      delete = optional(string, "5m")
-      update = optional(string, "5m")
-      read   = optional(string, "5m")
-      }), {}
-    )
-    data_collection_rule = optional(object({
-      create = optional(string, "5m")
-      delete = optional(string, "10m")
-      update = optional(string, "5m")
-      read   = optional(string, "5m")
-      }), {}
-    )
+    create = optional(string)
+    read   = optional(string)
+    update = optional(string)
+    delete = optional(string)
   })
 ```
 
-Default: `{}`
+Default: `null`
 
 ### <a name="input_user_assigned_managed_identities"></a> [user\_assigned\_managed\_identities](#input\_user\_assigned\_managed\_identities)
 

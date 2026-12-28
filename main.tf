@@ -1,85 +1,174 @@
-resource "azurerm_resource_group" "management" {
+resource "azapi_resource" "resource_group" {
   count = var.resource_group_creation_enabled ? 1 : 0
 
-  location = var.location
-  name     = var.resource_group_name
-  tags     = var.tags
+  location               = var.location
+  name                   = var.resource_group_name
+  parent_id              = data.azapi_client_config.current.subscription_resource_id
+  type                   = var.resource_types.resources_resource_groups
+  body                   = {}
+  ignore_body_changes    = length(var.ignore_body_changes.resources_resource_groups) > 0 ? var.ignore_body_changes.resources_resource_groups : null
+  response_export_values = []
+  retry                  = var.retry
+  tags                   = var.tags
+
+  dynamic "timeouts" {
+    for_each = var.timeouts == null ? [] : [var.timeouts]
+
+    content {
+      create = timeouts.value.create
+      delete = timeouts.value.delete
+      read   = timeouts.value.read
+      update = timeouts.value.update
+    }
+  }
 }
 
-resource "azurerm_log_analytics_workspace" "management" {
+resource "azapi_resource" "log_analytics_workspace" {
   count = var.log_analytics_workspace_creation_enabled ? 1 : 0
 
-  location                           = var.location
-  name                               = var.log_analytics_workspace_name
-  resource_group_name                = local.resource_group_name
-  allow_resource_only_permissions    = var.log_analytics_workspace_allow_resource_only_permissions
-  cmk_for_query_forced               = var.log_analytics_workspace_cmk_for_query_forced
-  daily_quota_gb                     = var.log_analytics_workspace_daily_quota_gb
-  internet_ingestion_enabled         = var.log_analytics_workspace_internet_ingestion_enabled
-  internet_query_enabled             = var.log_analytics_workspace_internet_query_enabled
-  local_authentication_enabled       = var.log_analytics_workspace_local_authentication_enabled
-  reservation_capacity_in_gb_per_day = var.log_analytics_workspace_reservation_capacity_in_gb_per_day
-  retention_in_days                  = var.log_analytics_workspace_retention_in_days
-  sku                                = var.log_analytics_workspace_sku
-  tags                               = var.tags
-}
+  location  = var.location
+  name      = var.log_analytics_workspace_name
+  parent_id = local.resource_group_resource_id
+  type      = var.resource_types.operationalinsights_workspaces
+  body = {
+    properties = local.log_analytics_workspace_properties
+  }
+  ignore_body_changes = length(var.ignore_body_changes.operationalinsights_workspaces) > 0 ? var.ignore_body_changes.operationalinsights_workspaces : null
+  response_export_values = {
+    customer_id = "properties.customerId"
+  }
+  retry = var.retry
+  tags  = var.tags
 
-resource "azurerm_automation_account" "management" {
-  count = var.linked_automation_account_creation_enabled ? 1 : 0
-
-  location                      = coalesce(var.automation_account_location, var.location)
-  name                          = var.automation_account_name
-  resource_group_name           = local.resource_group_name
-  sku_name                      = var.automation_account_sku_name
-  local_authentication_enabled  = var.automation_account_local_authentication_enabled
-  public_network_access_enabled = var.automation_account_public_network_access_enabled
-  tags                          = var.tags
-
-  dynamic "encryption" {
-    for_each = var.automation_account_encryption == null ? [] : ["Encryption"]
+  dynamic "timeouts" {
+    for_each = var.timeouts == null ? [] : [var.timeouts]
 
     content {
-      key_vault_key_id          = var.automation_account_encryption.key_vault_key_id
-      user_assigned_identity_id = var.automation_account_encryption.user_assigned_identity_id
+      create = timeouts.value.create
+      delete = timeouts.value.delete
+      read   = timeouts.value.read
+      update = timeouts.value.update
     }
   }
+
+  lifecycle {
+    precondition {
+      condition     = (var.log_analytics_workspace_reservation_capacity_in_gb_per_day != null) == (lower(var.log_analytics_workspace_sku) == "capacityreservation")
+      error_message = "`log_analytics_workspace_reservation_capacity_in_gb_per_day` must be set when, and only when, `log_analytics_workspace_sku` is `CapacityReservation`."
+    }
+  }
+}
+
+resource "azapi_resource" "automation_account" {
+  count = var.linked_automation_account_creation_enabled ? 1 : 0
+
+  location  = coalesce(var.automation_account_location, var.location)
+  name      = var.automation_account_name
+  parent_id = local.resource_group_resource_id
+  type      = var.resource_types.automation_automation_accounts
+  body = {
+    properties = {
+      disableLocalAuth    = !var.automation_account_local_authentication_enabled
+      encryption          = local.automation_account_encryption
+      publicNetworkAccess = var.automation_account_public_network_access_enabled
+      sku = {
+        name = var.automation_account_sku_name
+      }
+    }
+  }
+  ignore_body_changes = length(var.ignore_body_changes.automation_automation_accounts) > 0 ? var.ignore_body_changes.automation_automation_accounts : null
+  response_export_values = {
+    hybrid_service_url = "properties.automationHybridServiceUrl"
+  }
+  retry = var.retry
+  tags  = var.tags
 
   dynamic "identity" {
-    for_each = var.automation_account_identity == null ? [] : ["Identity"]
+    for_each = var.automation_account_identity == null ? [] : [var.automation_account_identity]
 
     content {
-      type         = var.automation_account_identity.type
-      identity_ids = var.automation_account_identity.identity_ids
+      type         = identity.value.type
+      identity_ids = identity.value.identity_ids == null ? [] : tolist(identity.value.identity_ids)
+    }
+  }
+
+  dynamic "timeouts" {
+    for_each = var.timeouts == null ? [] : [var.timeouts]
+
+    content {
+      create = timeouts.value.create
+      delete = timeouts.value.delete
+      read   = timeouts.value.read
+      update = timeouts.value.update
     }
   }
 }
 
-resource "azurerm_log_analytics_linked_service" "management" {
+resource "azapi_resource" "automation_account_link" {
   count = var.linked_automation_account_creation_enabled ? 1 : 0
 
-  resource_group_name = local.resource_group_name
-  workspace_id        = local.log_analytics_workspace_id
-  read_access_id      = azurerm_automation_account.management[0].id
-  write_access_id     = null
+  name      = "Automation"
+  parent_id = local.log_analytics_workspace_id
+  type      = var.resource_types.operationalinsights_workspaces_linked_services
+  body = {
+    properties = {
+      resourceId = azapi_resource.automation_account[0].id
+    }
+  }
+  ignore_body_changes    = length(var.ignore_body_changes.operationalinsights_workspaces_linked_services) > 0 ? var.ignore_body_changes.operationalinsights_workspaces_linked_services : null
+  response_export_values = []
+  retry                  = var.retry
+  tags                   = var.tags
+
+  dynamic "timeouts" {
+    for_each = var.timeouts == null ? [] : [var.timeouts]
+
+    content {
+      create = timeouts.value.create
+      delete = timeouts.value.delete
+      read   = timeouts.value.read
+      update = timeouts.value.update
+    }
+  }
 }
 
-resource "azurerm_log_analytics_solution" "management" {
+resource "azapi_resource" "log_analytics_solution" {
   for_each = { for plan in toset(var.log_analytics_solution_plans) : "${plan.publisher}/${plan.product}" => plan }
 
-  location              = var.location
-  resource_group_name   = local.resource_group_name
-  solution_name         = basename(each.value.product)
-  workspace_name        = local.log_analytics_workspace_name
-  workspace_resource_id = local.log_analytics_workspace_id
-  tags                  = var.tags
+  location = var.location
+  # Azure requires the resource name and the plan name to be `<solution>(<workspace>)`.
+  name      = "${basename(each.value.product)}(${local.log_analytics_workspace_name})"
+  parent_id = local.resource_group_resource_id
+  type      = var.resource_types.operationsmanagement_solutions
+  body = {
+    plan = {
+      name          = "${basename(each.value.product)}(${local.log_analytics_workspace_name})"
+      product       = each.value.product
+      promotionCode = ""
+      publisher     = each.value.publisher
+    }
+    properties = {
+      workspaceResourceId = local.log_analytics_workspace_id
+    }
+  }
+  ignore_body_changes    = length(var.ignore_body_changes.operationsmanagement_solutions) > 0 ? var.ignore_body_changes.operationsmanagement_solutions : null
+  response_export_values = []
+  retry                  = var.retry
+  tags                   = var.tags
 
-  plan {
-    product   = each.value.product
-    publisher = each.value.publisher
+  dynamic "timeouts" {
+    for_each = var.timeouts == null ? [] : [var.timeouts]
+
+    content {
+      create = timeouts.value.create
+      delete = timeouts.value.delete
+      read   = timeouts.value.read
+      update = timeouts.value.update
+    }
   }
 
   depends_on = [
-    azurerm_log_analytics_linked_service.management,
+    azapi_resource.automation_account_link,
   ]
 }
 
@@ -88,28 +177,51 @@ resource "azapi_resource" "sentinel_onboarding" {
 
   name      = var.sentinel_onboarding.name
   parent_id = local.log_analytics_workspace_id
-  type      = "Microsoft.SecurityInsights/onboardingStates@2024-03-01"
+  type      = var.resource_types.securityinsights_onboarding_states
   body = {
     properties = {
       customerManagedKey = var.sentinel_onboarding.customer_managed_key_enabled
     }
   }
+  ignore_body_changes    = length(var.ignore_body_changes.securityinsights_onboarding_states) > 0 ? var.ignore_body_changes.securityinsights_onboarding_states : null
+  response_export_values = []
+  retry                  = var.retry
 
-  timeouts {
-    create = var.timeouts.sentinel_onboarding.create
-    delete = var.timeouts.sentinel_onboarding.delete
-    read   = var.timeouts.sentinel_onboarding.read
-    update = var.timeouts.sentinel_onboarding.update
+  dynamic "timeouts" {
+    for_each = var.timeouts == null ? [] : [var.timeouts]
+
+    content {
+      create = timeouts.value.create
+      delete = timeouts.value.delete
+      read   = timeouts.value.read
+      update = timeouts.value.update
+    }
   }
 }
 
-resource "azurerm_user_assigned_identity" "management" {
+resource "azapi_resource" "user_assigned_identity" {
   for_each = local.user_assigned_managed_identities
 
-  location            = each.value.location
-  name                = each.value.name
-  resource_group_name = local.resource_group_name
-  tags                = each.value.tags
+  location               = each.value.location
+  name                   = each.value.name
+  parent_id              = local.resource_group_resource_id
+  type                   = var.resource_types.managedidentity_user_assigned_identities
+  body                   = {}
+  ignore_body_changes    = length(var.ignore_body_changes.managedidentity_user_assigned_identities) > 0 ? var.ignore_body_changes.managedidentity_user_assigned_identities : null
+  response_export_values = []
+  retry                  = var.retry
+  tags                   = each.value.tags
+
+  dynamic "timeouts" {
+    for_each = var.timeouts == null ? [] : [var.timeouts]
+
+    content {
+      create = timeouts.value.create
+      delete = timeouts.value.delete
+      read   = timeouts.value.read
+      update = timeouts.value.update
+    }
+  }
 }
 
 resource "azapi_resource" "data_collection_rule" {
@@ -118,15 +230,22 @@ resource "azapi_resource" "data_collection_rule" {
   location                  = each.value.location
   name                      = each.value.name
   parent_id                 = local.resource_group_resource_id
-  type                      = each.value.type
+  type                      = var.resource_types.insights_data_collection_rules
   body                      = each.value.body
+  ignore_body_changes       = length(var.ignore_body_changes.insights_data_collection_rules) > 0 ? var.ignore_body_changes.insights_data_collection_rules : null
+  response_export_values    = []
+  retry                     = var.retry
   schema_validation_enabled = each.value.schema_validation_enabled
   tags                      = each.value.tags
 
-  timeouts {
-    create = var.timeouts.data_collection_rule.create
-    delete = var.timeouts.data_collection_rule.delete
-    read   = var.timeouts.data_collection_rule.read
-    update = var.timeouts.data_collection_rule.update
+  dynamic "timeouts" {
+    for_each = var.timeouts == null ? [] : [var.timeouts]
+
+    content {
+      create = timeouts.value.create
+      delete = timeouts.value.delete
+      read   = timeouts.value.read
+      update = timeouts.value.update
+    }
   }
 }

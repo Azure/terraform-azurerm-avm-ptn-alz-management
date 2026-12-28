@@ -2,15 +2,24 @@ resource "random_id" "id" {
   byte_length = 4
 }
 
-resource "azurerm_resource_group" "management" {
-  location = "westeurope"
-  name     = "rg-terraform-${random_id.id.hex}"
+data "azapi_client_config" "current" {}
+
+resource "azapi_resource" "resource_group" {
+  location               = "westeurope"
+  name                   = "rg-terraform-${random_id.id.hex}"
+  parent_id              = data.azapi_client_config.current.subscription_resource_id
+  type                   = "Microsoft.Resources/resourceGroups@2025-04-01"
+  body                   = {}
+  response_export_values = []
 }
 
-resource "azurerm_user_assigned_identity" "management" {
-  location            = azurerm_resource_group.management.location
-  name                = "id-terraform-${random_id.id.hex}"
-  resource_group_name = azurerm_resource_group.management.name
+resource "azapi_resource" "user_assigned_identity" {
+  location               = azapi_resource.resource_group.location
+  name                   = "id-terraform-${random_id.id.hex}"
+  parent_id              = azapi_resource.resource_group.id
+  type                   = "Microsoft.ManagedIdentity/userAssignedIdentities@2024-11-30"
+  body                   = {}
+  response_export_values = []
 }
 
 module "management" {
@@ -18,10 +27,10 @@ module "management" {
 
   automation_account_name = "aa-terraform-azure"
   location                = "westeurope"
-  resource_group_name     = azurerm_resource_group.management.name
+  resource_group_name     = azapi_resource.resource_group.name
   automation_account_identity = {
     type         = "SystemAssigned, UserAssigned"
-    identity_ids = [azurerm_user_assigned_identity.management.id]
+    identity_ids = [azapi_resource.user_assigned_identity.id]
   }
   automation_account_local_authentication_enabled  = true
   automation_account_public_network_access_enabled = true
@@ -29,7 +38,7 @@ module "management" {
   data_collection_rules = {
     change_tracking = {
       name     = "dcr-change-tracking-${random_id.id.hex}"
-      location = azurerm_resource_group.management.location
+      location = azapi_resource.resource_group.location
       tags = {
         testing = "123"
       }

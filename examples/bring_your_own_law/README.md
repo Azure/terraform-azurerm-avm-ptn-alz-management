@@ -13,15 +13,31 @@ resource "random_id" "id" {
   byte_length = 4
 }
 
-resource "azurerm_resource_group" "this" {
-  location = local.location
-  name     = "rg-terraform-${random_id.id.hex}"
+data "azapi_client_config" "current" {}
+
+resource "azapi_resource" "resource_group" {
+  location               = local.location
+  name                   = "rg-terraform-${random_id.id.hex}"
+  parent_id              = data.azapi_client_config.current.subscription_resource_id
+  type                   = "Microsoft.Resources/resourceGroups@2025-04-01"
+  body                   = {}
+  response_export_values = []
 }
 
-resource "azurerm_log_analytics_workspace" "this" {
-  location            = local.location
-  name                = "law-terraform-${random_id.id.hex}"
-  resource_group_name = azurerm_resource_group.this.name
+resource "azapi_resource" "log_analytics_workspace" {
+  location  = local.location
+  name      = "law-terraform-${random_id.id.hex}"
+  parent_id = azapi_resource.resource_group.id
+  type      = "Microsoft.OperationalInsights/workspaces@2026-03-01"
+  body = {
+    properties = {
+      retentionInDays = 30
+      sku = {
+        name = "PerGB2018"
+      }
+    }
+  }
+  response_export_values = []
 }
 
 module "management" {
@@ -29,10 +45,10 @@ module "management" {
 
   automation_account_name                  = "aa-terraform-${random_id.id.hex}"
   location                                 = local.location
-  resource_group_name                      = azurerm_resource_group.this.name
+  resource_group_name                      = azapi_resource.resource_group.name
   enable_telemetry                         = var.enable_telemetry
   log_analytics_workspace_creation_enabled = false
-  log_analytics_workspace_id               = azurerm_log_analytics_workspace.this.id
+  log_analytics_workspace_id               = azapi_resource.log_analytics_workspace.id
   resource_group_creation_enabled          = false
 }
 ```
@@ -44,7 +60,7 @@ The following requirements are needed by this module:
 
 - <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) (>= 1.9, < 2.0)
 
-- <a name="requirement_azurerm"></a> [azurerm](#requirement\_azurerm) (~> 4.35)
+- <a name="requirement_azapi"></a> [azapi](#requirement\_azapi) (~> 2.12)
 
 - <a name="requirement_random"></a> [random](#requirement\_random) (~> 3.6)
 
@@ -52,9 +68,10 @@ The following requirements are needed by this module:
 
 The following resources are used by this module:
 
-- [azurerm_log_analytics_workspace.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/log_analytics_workspace) (resource)
-- [azurerm_resource_group.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/resource_group) (resource)
+- [azapi_resource.log_analytics_workspace](https://registry.terraform.io/providers/Azure/azapi/latest/docs/resources/resource) (resource)
+- [azapi_resource.resource_group](https://registry.terraform.io/providers/Azure/azapi/latest/docs/resources/resource) (resource)
 - [random_id.id](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/id) (resource)
+- [azapi_client_config.current](https://registry.terraform.io/providers/Azure/azapi/latest/docs/data-sources/client_config) (data source)
 
 <!-- markdownlint-disable MD013 -->
 ## Required Inputs
