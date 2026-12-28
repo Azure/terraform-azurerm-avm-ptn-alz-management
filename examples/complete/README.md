@@ -12,15 +12,24 @@ resource "random_id" "id" {
   byte_length = 4
 }
 
-resource "azurerm_resource_group" "management" {
-  location = "westeurope"
-  name     = "rg-terraform-${random_id.id.hex}"
+data "azapi_client_config" "current" {}
+
+resource "azapi_resource" "resource_group" {
+  location               = "westeurope"
+  name                   = "rg-terraform-${random_id.id.hex}"
+  parent_id              = data.azapi_client_config.current.subscription_resource_id
+  type                   = "Microsoft.Resources/resourceGroups@2025-04-01"
+  body                   = {}
+  response_export_values = []
 }
 
-resource "azurerm_user_assigned_identity" "management" {
-  location            = azurerm_resource_group.management.location
-  name                = "id-terraform-${random_id.id.hex}"
-  resource_group_name = azurerm_resource_group.management.name
+resource "azapi_resource" "user_assigned_identity" {
+  location               = azapi_resource.resource_group.location
+  name                   = "id-terraform-${random_id.id.hex}"
+  parent_id              = azapi_resource.resource_group.id
+  type                   = "Microsoft.ManagedIdentity/userAssignedIdentities@2024-11-30"
+  body                   = {}
+  response_export_values = []
 }
 
 module "management" {
@@ -28,10 +37,10 @@ module "management" {
 
   automation_account_name = "aa-terraform-azure"
   location                = "westeurope"
-  resource_group_name     = azurerm_resource_group.management.name
+  resource_group_name     = azapi_resource.resource_group.name
   automation_account_identity = {
     type         = "SystemAssigned, UserAssigned"
-    identity_ids = [azurerm_user_assigned_identity.management.id]
+    identity_ids = [azapi_resource.user_assigned_identity.id]
   }
   automation_account_local_authentication_enabled  = true
   automation_account_public_network_access_enabled = true
@@ -39,7 +48,7 @@ module "management" {
   data_collection_rules = {
     change_tracking = {
       name     = "dcr-change-tracking-${random_id.id.hex}"
-      location = azurerm_resource_group.management.location
+      location = azapi_resource.resource_group.location
       tags = {
         testing = "123"
       }
@@ -100,7 +109,7 @@ The following requirements are needed by this module:
 
 - <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) (>= 1.9, < 2.0)
 
-- <a name="requirement_azurerm"></a> [azurerm](#requirement\_azurerm) (~> 4.35)
+- <a name="requirement_azapi"></a> [azapi](#requirement\_azapi) (~> 2.12)
 
 - <a name="requirement_random"></a> [random](#requirement\_random) (~> 3.6)
 
@@ -108,9 +117,10 @@ The following requirements are needed by this module:
 
 The following resources are used by this module:
 
-- [azurerm_resource_group.management](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/resource_group) (resource)
-- [azurerm_user_assigned_identity.management](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/user_assigned_identity) (resource)
+- [azapi_resource.resource_group](https://registry.terraform.io/providers/Azure/azapi/latest/docs/resources/resource) (resource)
+- [azapi_resource.user_assigned_identity](https://registry.terraform.io/providers/Azure/azapi/latest/docs/resources/resource) (resource)
 - [random_id.id](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/id) (resource)
+- [azapi_client_config.current](https://registry.terraform.io/providers/Azure/azapi/latest/docs/data-sources/client_config) (data source)
 
 <!-- markdownlint-disable MD013 -->
 ## Required Inputs

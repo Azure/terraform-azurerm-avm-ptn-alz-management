@@ -1,7 +1,3 @@
-provider "azurerm" {
-  features {}
-}
-
 run "examples_default" {
   command = plan
 
@@ -17,4 +13,3 @@ run "examples_complete" {
     source = "./examples/complete"
   }
 }
-

@@ -1,20 +1,30 @@
-# Remove this once migration to sentinel onboardingstates API is complete
+# Versions 0.10.x and earlier managed these resources with the AzureRM provider. They are adopted in place.
 moved {
-  from = azurerm_log_analytics_solution.management["Microsoft/OMSGallery/SecurityInsights"]
-  to   = azurerm_log_analytics_solution.security_insights_remove_legacy_deployment_from_state_but_do_not_destroy
+  from = azurerm_resource_group.management
+  to   = azapi_resource.resource_group
 }
 
-# Remove this once migration to sentinel onboardingstates API is complete
-removed {
-  from = azurerm_log_analytics_solution.security_insights_remove_legacy_deployment_from_state_but_do_not_destroy
-
-  lifecycle {
-    destroy = false
-  }
-}
-
-#Added to support BYO Log Analytics Workspace
 moved {
   from = azurerm_log_analytics_workspace.management
-  to   = azurerm_log_analytics_workspace.management[0]
+  to   = azapi_resource.log_analytics_workspace
+}
+
+moved {
+  from = azurerm_automation_account.management
+  to   = azapi_resource.automation_account
+}
+
+moved {
+  from = azurerm_log_analytics_linked_service.management
+  to   = azapi_resource.automation_account_link
+}
+
+moved {
+  from = azurerm_log_analytics_solution.management
+  to   = azapi_resource.log_analytics_solution
+}
+
+moved {
+  from = azurerm_user_assigned_identity.management
+  to   = azapi_resource.user_assigned_identity
 }
